@@ -17,11 +17,38 @@
         .mindmap-node {
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             cursor: pointer;
+            position: absolute;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border-width: 2px;
+            border-style: solid;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.08);
         }
 
         .mindmap-node:hover {
-            transform: scale(1.05);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            transform: scale(1.08);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
+            z-index: 10;
+        }
+
+        .center-node {
+            position: absolute;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border-width: 3px;
+            border-style: solid;
+            background-color: #1e293b;
+            border-color: #0f172a;
+            color: #f8fafc;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);
+            z-index: 5;
         }
 
         .feeling-card {
@@ -41,25 +68,24 @@
         .bg-panic { background-color: #fed7aa; border-color: #fb923c; color: #7c2d12; }
         .bg-stress { background-color: #e2e8f0; border-color: #94a3b8; color: #1e293b; }
 
-        .line-connector {
-            position: absolute;
-            z-index: -1;
-            height: 2px;
-            background: #cbd5e1;
-            transform-origin: left center;
+        #mindmap-wrapper {
+            position: relative;
+            width: 100%;
         }
     </style>
 </head>
 <body class="p-4 md:p-8">
-    <div id="app" class="max-w-6xl mx-auto">
-        <header class="text-center mb-12">
+    <div id="app" class="max-w-5xl mx-auto">
+        <header class="text-center mb-8">
             <h1 class="text-4xl font-extrabold text-slate-800 mb-2">Känslornas Mindmap</h1>
             <p class="text-slate-500">Klicka på en känsla för att utforska beskrivningarna</p>
         </header>
 
-        <!-- Main Mind Map Layout -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12" id="mindmap-container">
-            <!-- Nodes will be generated here -->
+        <!-- Radial Mind Map -->
+        <div id="mindmap-wrapper">
+            <svg id="mindmap-svg" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;"></svg>
+            <div id="center-node" class="center-node"></div>
+            <div id="mindmap-container"></div>
         </div>
 
         <!-- Detail View -->
@@ -69,7 +95,7 @@
                     <h2 id="detail-title" class="text-2xl font-bold"></h2>
                     <button onclick="closeDetail()" class="p-2 hover:bg-slate-100 rounded-full transition-colors">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l18 18" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6L18 18" />
                         </svg>
                     </button>
                 </div>
@@ -165,18 +191,83 @@
             }
         ];
 
-        const container = document.getElementById('mindmap-container');
+        // Node dimensions
+        const NODE_W = 150;
+        const NODE_H = 85;
+        const CENTER_W = 160;
+        const CENTER_H = 90;
 
+        const wrapper = document.getElementById('mindmap-wrapper');
+        const container = document.getElementById('mindmap-container');
+        const svg = document.getElementById('mindmap-svg');
+        const centerNode = document.getElementById('center-node');
+
+        // Build emotion nodes
         data.forEach((item, index) => {
             const node = document.createElement('div');
-            node.className = `mindmap-node ${item.colorClass} border-2 rounded-xl p-6 shadow-sm flex flex-col items-center justify-center text-center`;
+            node.className = `mindmap-node ${item.colorClass}`;
+            node.id = `node-${index}`;
+            node.style.width = NODE_W + 'px';
+            node.style.height = NODE_H + 'px';
             node.innerHTML = `
-                <span class="text-xl font-bold mb-2 uppercase tracking-wide">${item.title}</span>
-                <span class="text-sm opacity-80">${item.sentences.length} beskrivningar</span>
+                <span style="font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;line-height:1.2;">${item.title}</span>
+                <span style="font-size:0.75rem;opacity:0.75;margin-top:4px;">${item.sentences.length} beskrivningar</span>
             `;
             node.onclick = () => showDetail(index);
             container.appendChild(node);
         });
+
+        // Setup center node
+        centerNode.style.width = CENTER_W + 'px';
+        centerNode.style.height = CENTER_H + 'px';
+        centerNode.innerHTML = `<span style="font-size:1.4rem;font-weight:800;letter-spacing:0.05em;">Känslor</span>`;
+
+        function layoutMindmap() {
+            const totalW = wrapper.offsetWidth;
+            // Radius: distance from center to node centers
+            const radius = Math.min(totalW * 0.38, 260);
+            // Total height needed to fit all nodes
+            const totalH = radius * 2 + NODE_H + 40;
+            wrapper.style.height = totalH + 'px';
+
+            const cx = totalW / 2;
+            const cy = totalH / 2;
+
+            // Position center node
+            centerNode.style.left = (cx - CENTER_W / 2) + 'px';
+            centerNode.style.top = (cy - CENTER_H / 2) + 'px';
+
+            // Clear SVG lines
+            svg.innerHTML = '';
+
+            // Position each emotion node and draw connecting line
+            data.forEach((item, i) => {
+                // Start from top (-90°) and go clockwise
+                const angle = (i / data.length) * 2 * Math.PI - Math.PI / 2;
+                const nx = cx + radius * Math.cos(angle);
+                const ny = cy + radius * Math.sin(angle);
+
+                const node = document.getElementById(`node-${i}`);
+                node.style.left = (nx - NODE_W / 2) + 'px';
+                node.style.top = (ny - NODE_H / 2) + 'px';
+
+                // Draw line from center oval edge to emotion oval edge
+                const lineEl = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                lineEl.setAttribute('x1', cx);
+                lineEl.setAttribute('y1', cy);
+                lineEl.setAttribute('x2', nx);
+                lineEl.setAttribute('y2', ny);
+                lineEl.setAttribute('stroke', '#cbd5e1');
+                lineEl.setAttribute('stroke-width', '2');
+                lineEl.setAttribute('stroke-linecap', 'round');
+                svg.appendChild(lineEl);
+            });
+        }
+
+        // Initial layout
+        layoutMindmap();
+        // Re-layout on resize
+        window.addEventListener('resize', layoutMindmap);
 
         function showDetail(index) {
             const item = data[index];
