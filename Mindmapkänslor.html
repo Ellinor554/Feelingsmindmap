@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Känslornas Mindmap</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        .mindmap-node {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        .mindmap-node:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .feeling-card {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .bg-love { background-color: #fecaca; border-color: #f87171; color: #991b1b; }
+        .bg-joy { background-color: #fef08a; border-color: #facc15; color: #854d0e; }
+        .bg-anger { background-color: #fca5a5; border-color: #ef4444; color: #7f1d1d; }
+        .bg-sadness { background-color: #bfdbfe; border-color: #60a5fa; color: #1e3a8a; }
+        .bg-fear { background-color: #ddd6fe; border-color: #a78bfa; color: #4c1d95; }
+        .bg-panic { background-color: #fed7aa; border-color: #fb923c; color: #7c2d12; }
+        .bg-stress { background-color: #e2e8f0; border-color: #94a3b8; color: #1e293b; }
+
+        .line-connector {
+            position: absolute;
+            z-index: -1;
+            height: 2px;
+            background: #cbd5e1;
+            transform-origin: left center;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div id="app" class="max-w-6xl mx-auto">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-extrabold text-slate-800 mb-2">Känslornas Mindmap</h1>
+            <p class="text-slate-500">Klicka på en känsla för att utforska beskrivningarna</p>
+        </header>
+
+        <!-- Main Mind Map Layout -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12" id="mindmap-container">
+            <!-- Nodes will be generated here -->
+        </div>
+
+        <!-- Detail View -->
+        <div id="detail-view" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+                <div id="detail-header" class="p-6 border-b flex justify-between items-center">
+                    <h2 id="detail-title" class="text-2xl font-bold"></h2>
+                    <button onclick="closeDetail()" class="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l18 18" />
+                        </svg>
+                    </button>
+                </div>
+                <div id="detail-content" class="p-6 overflow-y-auto space-y-4">
+                    <!-- Sentences will be injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const data = [
+            {
+                title: "Kärlek",
+                colorClass: "bg-love",
+                sentences: [
+                    "Det pirrade i magen när Lukas mötte hennes blick; han kände sig helt kär.",
+                    "När hon mötte honom kände hon hur värmen spred sig i kroppen och hon blev röd i ansiktet.",
+                    "Hon kände hur hon blev varm i hela kroppen när hon såg dem.",
+                    "När Alex försökte prata med Elin fick han inte fram ett ord och hans kinder började rodna.",
+                    "Första gången Ellinor såg Daniel blommade hennes kinder och hon kunde inte titta bort.",
+                    "När Alex gick förbi kände Wilma hur hennes kinder blev varma och började rödna.",
+                    "Så fort han tittade på henne tittade hon bort, och det kändes som om hon hade fjärilar i magen.",
+                    "Hans kinder blev röda när han tittade henne i ögonen och han sa hur fin han tyckte att hon var."
+                ]
+            },
+            {
+                title: "Glädje",
+                colorClass: "bg-joy",
+                sentences: [
+                    "Det var som om en vind av energi gick genom Alex kropp och hon kunde inte sluta le.",
+                    "Ellinor blev så lycklig när hon såg att klass 5B stod tysta i matledet.",
+                    "Han skrattade när han spelade fotboll och han gav ifrån sig ett stort leende.",
+                    "Han kunde knappt sitta still och kände sig fylld av energi."
+                ]
+            },
+            {
+                title: "Ilska",
+                colorClass: "bg-anger",
+                sentences: [
+                    "Hon ville slå dem i ansiktet, men hon visste att hon inte kunde.",
+                    "Det var som om Alex ville slå sönder allt i sin väg och han var alldeles röd i ansiktet.",
+                    "Ellinor såg ut som om hon var i försvarsposition när hon såg kaoset i korridoren där alla sprang och hoppade.",
+                    "Han slog igen dörren och klampade in på sitt rum.",
+                    "Han blev helt röd i ansiktet och började skrika svordomar.",
+                    "Han blev röd i ansiktet och slog igen dörren."
+                ]
+            },
+            {
+                title: "Sorg",
+                colorClass: "bg-sadness",
+                sentences: [
+                    "Alex tittade ner i marken och man såg hur tårarna rann nerför hans kinder.",
+                    "Tårarna rann när hon såg att rutorna var krossade och datorerna var borta; allt var borta utom stolarna och tankarna snurrade.",
+                    "Wilma stod som fastfrusen i marken när hon fick syn på Alex och Matilda som kysstes.",
+                    "Hon kände hur tårarna rann nerför kinderna och hon sprang därifrån så fort hon kunde.",
+                    "Han tittade ner och kände en tår som rann längs kinden.",
+                    "Han kröp ihop och kände sig ensam; en tår syntes på hans kind.",
+                    "Man såg en tår i hennes öga när hon tittade ner i golvet."
+                ]
+            },
+            {
+                title: "Rädsla",
+                colorClass: "bg-fear",
+                sentences: [
+                    "Det var som om han inte kunde röra på sig och Alex kropp darrade av sig själv.",
+                    "Kalla kårar gick längs hennes rygg; när hon kom in från rasten var alla i 5B borta, hon blev chockad och tankarna rusade i huvudet.",
+                    "Hon darrade och tittade sig omkring som om någon annan var där."
+                ]
+            },
+            {
+                title: "Nervositet & Panik",
+                colorClass: "bg-panic",
+                sentences: [
+                    "Jag satt bara där och stirrade på provet; jag hörde hur alla andra tog upp sina pennor och började skriva innan jag ens hunnit skriva mitt namn.",
+                    "Jag satt bara kvar och fick panik.",
+                    "Han bara föll ihop och kunde inte ta sig upp; det kändes som om magen trycktes ner och att han sjönk.",
+                    "Jag började bita på naglarna under 'Vi i femman'-testet för att jag så gärna ville vinna; svetten rann för att det var så svåra frågor.",
+                    "Wilma mötte Alex blick och kände hur hennes händer blev svettiga, så hon tittade genast bort.",
+                    "Han kände hur benen darrade, han bet på naglarna och kunde inte sitta still.",
+                    "Han kände hur handflatorna började svettas och han fick ont i magen.",
+                    "Jag kände hur mina ben började darra och pulsen ökade samtidigt som värmen lämnade min kropp."
+                ]
+            },
+            {
+                title: "Stress",
+                colorClass: "bg-stress",
+                sentences: [
+                    "Alex gick fram och tillbaka och kunde inte sluta bita på sina händer tills de började blöda.",
+                    "Svetten rann när jag sprang till busshållplatsen för att jag höll på att missa ett viktigt möte.",
+                    "Pulsen dunkade hårt och hon fick panik."
+                ]
+            }
+        ];
+
+        const container = document.getElementById('mindmap-container');
+
+        data.forEach((item, index) => {
+            const node = document.createElement('div');
+            node.className = `mindmap-node ${item.colorClass} border-2 rounded-xl p-6 shadow-sm flex flex-col items-center justify-center text-center`;
+            node.innerHTML = `
+                <span class="text-xl font-bold mb-2 uppercase tracking-wide">${item.title}</span>
+                <span class="text-sm opacity-80">${item.sentences.length} beskrivningar</span>
+            `;
+            node.onclick = () => showDetail(index);
+            container.appendChild(node);
+        });
+
+        function showDetail(index) {
+            const item = data[index];
+            const modal = document.getElementById('detail-view');
+            const title = document.getElementById('detail-title');
+            const content = document.getElementById('detail-content');
+            const header = document.getElementById('detail-header');
+
+            header.className = `p-6 border-b flex justify-between items-center ${item.colorClass}`;
+            title.innerText = item.title;
+            content.innerHTML = '';
+
+            item.sentences.forEach(sentence => {
+                const div = document.createElement('div');
+                div.className = "p-4 bg-slate-50 border-l-4 border-slate-300 rounded-r-lg italic text-slate-700 leading-relaxed feeling-card";
+                div.innerText = `"${sentence}"`;
+                content.appendChild(div);
+            });
+
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeDetail() {
+            document.getElementById('detail-view').classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+
+        // Close on backdrop click
+        document.getElementById('detail-view').onclick = function(e) {
+            if (e.target === this) closeDetail();
+        }
+    </script>
+</body>
+</html>
